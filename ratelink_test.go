@@ -12,7 +12,7 @@ type countingReceiver struct {
 }
 
 func (c *countingReceiver) RecvPacket(p Packet) {
-	c.totalBytes += len(p.buf)
+	c.totalBytes += len(p.Buf)
 }
 
 func TestRateLinkObservedBandwidth(t *testing.T) {
@@ -32,8 +32,8 @@ func TestRateLinkObservedBandwidth(t *testing.T) {
 
 		start := time.Now()
 		for range packets {
-			p := Packet{buf: chunk}
-			time.Sleep(link.Reserve(time.Now(), len(p.buf)))
+			p := Packet{Buf: chunk}
+			time.Sleep(link.Reserve(time.Now(), len(p.Buf)))
 			link.RecvPacket(p)
 		}
 		duration := time.Since(start)

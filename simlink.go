@@ -31,8 +31,8 @@ type LinkSettings struct {
 // Simlink simulates a bidirectional network link with variable latency,
 // bandwidth limiting, and CoDel-based bufferbloat mitigation
 type Simlink struct {
-	up   *linkDriver
-	down *linkDriver
+	up   *LinkDriver
+	down *LinkDriver
 }
 
 func NewSimlink(
@@ -62,7 +62,7 @@ func NewSimlink(
 	}
 
 	return &Simlink{
-		up: newLinkDriver(
+		up: NewLinkDriver(
 			target, interval,
 			linkSettings.Uplink.MTU,
 			linkSettings.Uplink.FlowBucketCount,
@@ -70,7 +70,7 @@ func NewSimlink(
 			upPacketReceiver,
 			closeSignal,
 		),
-		down: newLinkDriver(
+		down: NewLinkDriver(
 			target, interval,
 			linkSettings.Downlink.MTU,
 			linkSettings.Downlink.FlowBucketCount,
@@ -86,21 +86,21 @@ func (l *Simlink) Start(wg *sync.WaitGroup) {
 	l.down.Start(wg)
 }
 
-type linkDriver struct {
+type LinkDriver struct {
 	newPacket   chan Packet
 	q           fqCoDel
 	rateLink    *RateLink
 	closeSignal chan struct{}
 }
 
-func newLinkDriver(
+func NewLinkDriver(
 	target, interval time.Duration,
 	quantum int,
 	flowCount int,
 	mtu int, bandwidth int,
 	receiver PacketReceiver,
-	closeSignal chan struct{}) *linkDriver {
-	return &linkDriver{
+	closeSignal chan struct{}) *LinkDriver {
+	return &LinkDriver{
 		newPacket:   make(chan Packet, 1_024),
 		q:           newFqCoDel(target, interval, quantum, flowCount),
 		closeSignal: closeSignal,
@@ -108,11 +108,11 @@ func newLinkDriver(
 	}
 }
 
-func (d *linkDriver) RecvPacket(p Packet) {
+func (d *LinkDriver) RecvPacket(p Packet) {
 	d.newPacket <- p
 }
 
-func (d *linkDriver) Start(wg *sync.WaitGroup) {
+func (d *LinkDriver) Start(wg *sync.WaitGroup) {
 	wgGo(wg, func() {
 		deqTimer := time.NewTimer(0)
 		deqTimer.Stop()
@@ -138,10 +138,10 @@ func (d *linkDriver) Start(wg *sync.WaitGroup) {
 					if ok {
 						pendingPacket = &p
 						now := time.Now()
-						if d.rateLink.AllowN(now, len(p.buf)) {
+						if d.rateLink.AllowN(now, len(p.Buf)) {
 							continue
 						}
-						delayDeq := d.rateLink.Reserve(now, len(p.buf))
+						delayDeq := d.rateLink.Reserve(now, len(p.Buf))
 						deqTimer.Reset(delayDeq)
 					}
 					break
