@@ -19,17 +19,17 @@ func TestCodelQueueDropsPersistentBadQueue(t *testing.T) {
 
 		// Build a queue that stays full for more than one interval.
 		for i := range 4 {
-			q.Enqueue(Packet{buf: []byte{byte(i)}})
+			q.Enqueue(Packet{Buf: []byte{byte(i)}})
 		}
 
 		// Allow in-flight packets to accumulate sojourn time.
 		time.Sleep(3 * q.interval)
 
 		pkt, ok := q.Dequeue()
-		if !ok || len(pkt.buf) == 0 {
+		if !ok || len(pkt.Buf) == 0 {
 			t.Fatal("expected packet before CoDel enters drop state")
 		}
-		if got := pkt.buf[0]; got != 0 {
+		if got := pkt.Buf[0]; got != 0 {
 			t.Fatalf("first dequeue returned %d, want 0", got)
 		}
 		if q.dropping {
@@ -40,10 +40,10 @@ func TestCodelQueueDropsPersistentBadQueue(t *testing.T) {
 		time.Sleep(3 * q.interval)
 
 		pkt, ok = q.Dequeue()
-		if !ok || len(pkt.buf) == 0 {
+		if !ok || len(pkt.Buf) == 0 {
 			t.Fatal("expected packet after CoDel begins dropping")
 		}
-		if got := pkt.buf[0]; got != 2 {
+		if got := pkt.Buf[0]; got != 2 {
 			t.Fatalf("persistent queue should drop packet 1, got %d", got)
 		}
 		if !q.dropping {
@@ -62,27 +62,27 @@ func TestCodelQueueNoDropOnTransientQueue(t *testing.T) {
 		q.MTU = 1
 
 		for i := range 2 {
-			q.Enqueue(Packet{buf: []byte{byte(i)}})
+			q.Enqueue(Packet{Buf: []byte{byte(i)}})
 		}
 
 		// The queue goes above target but drains in less than one interval.
 		time.Sleep(q.target + q.interval/10)
 
 		pkt, ok := q.Dequeue()
-		if !ok || len(pkt.buf) == 0 {
+		if !ok || len(pkt.Buf) == 0 {
 			t.Fatal("expected first packet delivery")
 		}
-		if got := pkt.buf[0]; got != 0 {
+		if got := pkt.Buf[0]; got != 0 {
 			t.Fatalf("expected packet 0, got %d", got)
 		}
 
 		time.Sleep(q.interval / 2)
 
 		pkt, ok = q.Dequeue()
-		if !ok || len(pkt.buf) == 0 {
+		if !ok || len(pkt.Buf) == 0 {
 			t.Fatal("expected second packet delivery")
 		}
-		if got := pkt.buf[0]; got != 1 {
+		if got := pkt.Buf[0]; got != 1 {
 			t.Fatalf("expected packet 1, got %d", got)
 		}
 		if q.dropping {
@@ -98,7 +98,7 @@ func BenchmarkCodelQueueEnqueueDequeue(b *testing.B) {
 	packets := make([]Packet, queueSize)
 	data := []byte("test")
 	for i := range queueSize {
-		packets[i] = Packet{buf: data}
+		packets[i] = Packet{Buf: data}
 	}
 
 	q := newCoDelQueue(5*time.Millisecond, 100*time.Millisecond)
@@ -112,7 +112,7 @@ func BenchmarkCodelQueueEnqueueDequeue(b *testing.B) {
 		i = (i + 1) % queueSize
 
 		pkt, ok := q.Dequeue()
-		if !ok || len(pkt.buf) == 0 {
+		if !ok || len(pkt.Buf) == 0 {
 			b.Fatal("unexpected empty dequeue")
 		}
 	}

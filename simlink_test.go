@@ -39,7 +39,7 @@ func TestLinkDriver(t *testing.T) {
 		}
 
 		closeSignal := make(chan struct{})
-		ld := newLinkDriver(
+		ld := NewLinkDriver(
 			5*time.Millisecond,
 			100*time.Millisecond,
 			10*mtu,
@@ -57,7 +57,7 @@ func TestLinkDriver(t *testing.T) {
 		defer close(closeSignal)
 
 		ld.RecvPacket(Packet{
-			buf:  []byte("Hello World"),
+			Buf:  []byte("Hello World"),
 			To:   net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.4:1234")),
 			From: net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.5:1234")),
 		})
@@ -91,7 +91,7 @@ func TestBandwidthLimiter_synctest(t *testing.T) {
 						recvStarted = true
 						recvStartTimeChan <- time.Now()
 					}
-					bytesRead += len(p.buf)
+					bytesRead += len(p.Buf)
 				}
 
 				router := &testRouter{}
@@ -119,7 +119,7 @@ func TestBandwidthLimiter_synctest(t *testing.T) {
 						// but it acts as a simple pacer to avoid just dropping the packets when the link is saturated.
 						time.Sleep(100 * time.Microsecond)
 						p := Packet{
-							buf:  chunk,
+							Buf:  chunk,
 							To:   net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.4:1234")),
 							From: net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.5:1234")),
 						}

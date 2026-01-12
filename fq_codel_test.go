@@ -212,7 +212,7 @@ func (f testFlow) packet(seq, size int) Packet {
 	return Packet{
 		To:   &to,
 		From: &from,
-		buf:  flowPayload(f.id, seq, size),
+		Buf:  flowPayload(f.id, seq, size),
 	}
 }
 
@@ -224,10 +224,10 @@ func (f testFlow) bucket(q *fqCoDel) int {
 }
 
 func decodeFlowAndSeq(p Packet) (flowID, seq int) {
-	if len(p.buf) < 2 {
+	if len(p.Buf) < 2 {
 		return -1, -1
 	}
-	return int(p.buf[0]), int(p.buf[1])
+	return int(p.Buf[0]), int(p.Buf[1])
 }
 
 func flowPayload(flowID, seq, size int) []byte {

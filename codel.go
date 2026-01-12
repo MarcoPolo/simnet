@@ -39,7 +39,7 @@ func newCoDelQueue(target, interval time.Duration) coDelQueue {
 
 // Enqueue adds a packet to the queue
 func (q *coDelQueue) Enqueue(p Packet) {
-	q.byteCount += uint64(len(p.buf))
+	q.byteCount += uint64(len(p.Buf))
 	q.q.PushBack(packetWithTimestamp{p, time.Now()})
 }
 
@@ -96,7 +96,7 @@ func (q *coDelQueue) Dequeue() (Packet, bool) {
 		q.lastCount = q.count
 	}
 
-	return p.Packet, len(p.Packet.buf) > 0
+	return p.Packet, len(p.Packet.Buf) > 0
 }
 
 func (q *coDelQueue) drop(p packetWithTimestamp) {
@@ -110,7 +110,7 @@ func (q *coDelQueue) doDequeue(now time.Time) (p packetWithTimestamp, okToDrop b
 	}
 
 	p = q.q.PopFront()
-	q.byteCount -= uint64(len(p.Packet.buf))
+	q.byteCount -= uint64(len(p.Packet.Buf))
 	sojournTime := now.Sub(p.ts)
 	if sojournTime < q.target || q.byteCount < uint64(q.MTU) {
 		q.firstAbove = time.Time{}

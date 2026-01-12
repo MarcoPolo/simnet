@@ -17,7 +17,7 @@ func TestVariableLatencyRouterDelaysPackets(t *testing.T) {
 		}, receiver)
 
 		sendTime := time.Now()
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{0x1}})
+		router.RecvPacket(Packet{From: from, To: to, Buf: []byte{0x1}})
 
 		delivery := receiver.waitFor(t)
 		delay := delivery.arrival.Sub(sendTime)
@@ -35,26 +35,26 @@ func TestVariableLatencyRouterAllowsReordering(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		receiver := newRouterRecordingReceiver(2)
 		router, from, to := startVariableLatencyRouter(t, func(p *Packet) time.Duration {
-			if len(p.buf) == 0 {
+			if len(p.Buf) == 0 {
 				return 0
 			}
-			if p.buf[0] == 1 {
+			if p.Buf[0] == 1 {
 				return 60 * time.Millisecond
 			}
 			return 5 * time.Millisecond
 		}, receiver)
 
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{1}})
+		router.RecvPacket(Packet{From: from, To: to, Buf: []byte{1}})
 		time.Sleep(10 * time.Millisecond)
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{2}})
+		router.RecvPacket(Packet{From: from, To: to, Buf: []byte{2}})
 
 		first := receiver.waitFor(t)
 		second := receiver.waitFor(t)
-		if first.packet.buf[0] != 2 {
-			t.Fatalf("expected packet 2 to arrive first, got %d", first.packet.buf[0])
+		if first.packet.Buf[0] != 2 {
+			t.Fatalf("expected packet 2 to arrive first, got %d", first.packet.Buf[0])
 		}
-		if second.packet.buf[0] != 1 {
-			t.Fatalf("expected packet 1 to arrive second, got %d", second.packet.buf[0])
+		if second.packet.Buf[0] != 1 {
+			t.Fatalf("expected packet 1 to arrive second, got %d", second.packet.Buf[0])
 		}
 	})
 }
@@ -67,16 +67,16 @@ func TestVariableLatencyRouterKeepsOrderWithEqualLatency(t *testing.T) {
 			return latency
 		}, receiver)
 
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{1}})
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{2}})
+		router.RecvPacket(Packet{From: from, To: to, Buf: []byte{1}})
+		router.RecvPacket(Packet{From: from, To: to, Buf: []byte{2}})
 
 		first := receiver.waitFor(t)
 		second := receiver.waitFor(t)
-		if first.packet.buf[0] != 1 {
-			t.Fatalf("expected packet 1 to arrive first, got %d", first.packet.buf[0])
+		if first.packet.Buf[0] != 1 {
+			t.Fatalf("expected packet 1 to arrive first, got %d", first.packet.Buf[0])
 		}
-		if second.packet.buf[0] != 2 {
-			t.Fatalf("expected packet 2 to arrive second, got %d", second.packet.buf[0])
+		if second.packet.Buf[0] != 2 {
+			t.Fatalf("expected packet 2 to arrive second, got %d", second.packet.Buf[0])
 		}
 		if second.arrival.Before(first.arrival) {
 			t.Fatalf("expected packets with same latency to preserve order, got first=%v second=%v", first.arrival, second.arrival)

@@ -94,7 +94,7 @@ func (q *fqCoDel) Dequeue() (Packet, bool) {
 
 		// Otherwise, that queue is selected for dequeue.
 		if p, ok := fq.Dequeue(); ok {
-			fq.credits -= len(p.buf)
+			fq.credits -= len(p.Buf)
 			return p, true
 		} else {
 			// If the CoDel algorithm does not return a packet, then the
@@ -136,7 +136,7 @@ func (q *fqCoDel) Dequeue() (Packet, bool) {
 			// algorithm, it subtracts the size of the packet from the byte credits
 			// for the selected queue and returns the packet as the result of the
 			// dequeue operation.
-			fq.credits -= len(p.buf)
+			fq.credits -= len(p.Buf)
 			return p, true
 		} else {
 			// Finally, if the CoDel algorithm does not return a packet, then the
