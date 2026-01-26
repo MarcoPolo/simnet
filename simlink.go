@@ -9,12 +9,6 @@ const Mibps = 1_000_000
 
 const DefaultFlowBucketCount = 128
 
-// packetWithDeliveryTime holds a packet along with its delivery time and enqueue time
-type packetWithDeliveryTime struct {
-	Packet
-	DeliveryTime time.Time
-}
-
 // LinkSettings defines the network characteristics for a simulated link direction
 type LinkSettings struct {
 	// BitsPerSecond specifies the bandwidth limit in bits per second
