@@ -117,6 +117,53 @@ func (r *routerRecordingReceiver) waitFor(t *testing.T) deliveredPacket {
 	}
 }
 
+func BenchmarkAddrMapGet(b *testing.B) {
+	var m addrMap[int]
+	addrs := []*net.UDPAddr{
+		{IP: net.IPv4(10, 0, 0, 1), Port: 1234},
+		{IP: net.IPv4(10, 0, 0, 2), Port: 5678},
+		{IP: net.IPv4(192, 168, 1, 1), Port: 80},
+		{IP: net.IPv4(203, 0, 113, 5), Port: 443},
+	}
+	for i, a := range addrs {
+		m.Set(a, i)
+	}
+
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		m.Get(addrs[i%len(addrs)])
+	}
+}
+
+func BenchmarkAddrMapSet(b *testing.B) {
+	var m addrMap[int]
+	addrs := []*net.UDPAddr{
+		{IP: net.IPv4(10, 0, 0, 1), Port: 1234},
+		{IP: net.IPv4(10, 0, 0, 2), Port: 5678},
+		{IP: net.IPv4(192, 168, 1, 1), Port: 80},
+		{IP: net.IPv4(203, 0, 113, 5), Port: 443},
+	}
+
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		m.Set(addrs[i%len(addrs)], i)
+	}
+}
+
+func BenchmarkIPPortKeyFromNetAddr(b *testing.B) {
+	addr := &net.UDPAddr{IP: net.IPv4(10, 0, 0, 1), Port: 1234}
+	var k ipPortKey
+
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		k.FromNetAddr(addr)
+	}
+	_ = k
+}
+
 func startVariableLatencyRouter(t *testing.T, latency func(*Packet) time.Duration, receiver PacketReceiver) (*VariableLatencyRouter, net.Addr, net.Addr) {
 	t.Helper()
 	router := &VariableLatencyRouter{

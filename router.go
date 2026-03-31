@@ -26,7 +26,8 @@ func LogOnDrop(logger *slog.Logger) OnDrop {
 }
 
 type ipPortKey struct {
-	ip    string
+	ip    [16]byte // fixed-size to avoid string allocation
+	ipLen uint8
 	port  uint16
 	isUDP bool
 }
@@ -34,29 +35,25 @@ type ipPortKey struct {
 func (k *ipPortKey) FromNetAddr(addr net.Addr) error {
 	switch addr := addr.(type) {
 	case *net.UDPAddr:
-		*k = ipPortKey{
-			ip:    string(addr.IP),
-			port:  uint16(addr.Port),
-			isUDP: true,
-		}
+		k.ipLen = uint8(copy(k.ip[:], addr.IP))
+		k.port = uint16(addr.Port)
+		k.isUDP = true
 		return nil
 	case *net.TCPAddr:
-		*k = ipPortKey{
-			ip:    string(addr.IP),
-			port:  uint16(addr.Port),
-			isUDP: false,
-		}
+		k.ipLen = uint8(copy(k.ip[:], addr.IP))
+		k.port = uint16(addr.Port)
+		k.isUDP = false
 		return nil
 	default:
-		ip, err := netip.ParseAddrPort(addr.String())
+		ap, err := netip.ParseAddrPort(addr.String())
 		if err != nil {
 			return err
 		}
-		*k = ipPortKey{
-			ip:    string(ip.Addr().AsSlice()),
-			port:  ip.Port(),
-			isUDP: addr.Network() == "udp",
-		}
+		b := ap.Addr().As16()
+		k.ip = b
+		k.ipLen = 16
+		k.port = ap.Port()
+		k.isUDP = addr.Network() == "udp"
 		return nil
 	}
 }
