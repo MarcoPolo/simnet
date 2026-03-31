@@ -2,6 +2,7 @@ package simnet
 
 import (
 	"bytes"
+	"hash/maphash"
 	"net"
 	"sync"
 	"testing"
@@ -220,6 +221,31 @@ func TestSimpleHolePunch(t *testing.T) {
 			}
 			require.Equal(t, string(testMsg), string(buf[:n]))
 		})
+	})
+}
+
+func BenchmarkPacketHash(b *testing.B) {
+	p := Packet{
+		To:   &net.UDPAddr{IP: IntToPublicIPv4(1), Port: 1234},
+		From: &net.UDPAddr{IP: IntToPublicIPv4(2), Port: 5678},
+	}
+	var h maphash.Hash
+
+	b.Run("optimized", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			p.Hash(&h)
+		}
+	})
+
+	b.Run("string", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			h.Reset()
+			h.WriteString(p.To.String())
+			h.WriteString(p.From.String())
+			h.Sum64()
+		}
 	})
 }
 

@@ -31,9 +31,25 @@ type Packet struct {
 
 func (p *Packet) Hash(h *maphash.Hash) uint64 {
 	h.Reset()
-	h.WriteString(p.To.String())
-	h.WriteString(p.From.String())
+	hashAddr(h, p.To)
+	hashAddr(h, p.From)
 	return h.Sum64()
+}
+
+// hashAddr writes the address bytes to the hash without allocating a string.
+func hashAddr(h *maphash.Hash, addr net.Addr) {
+	switch a := addr.(type) {
+	case *net.UDPAddr:
+		h.Write(a.IP)
+		h.WriteByte(byte(a.Port >> 8))
+		h.WriteByte(byte(a.Port))
+	case *net.TCPAddr:
+		h.Write(a.IP)
+		h.WriteByte(byte(a.Port >> 8))
+		h.WriteByte(byte(a.Port))
+	default:
+		h.WriteString(addr.String())
+	}
 }
 
 // SimConn is a simulated network connection that implements net.PacketConn. It
