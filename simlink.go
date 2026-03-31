@@ -96,7 +96,7 @@ func newLinkDriver(
 	receiver PacketReceiver,
 	closeSignal chan struct{}) *linkDriver {
 	return &linkDriver{
-		newPacket:   make(chan Packet, 1_024),
+		newPacket:   make(chan Packet, 32),
 		q:           newFqCoDel(target, interval, quantum, flowCount),
 		closeSignal: closeSignal,
 		rateLink:    NewRateLink(bandwidth, mtu, receiver),

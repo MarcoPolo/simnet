@@ -33,7 +33,7 @@ func newCoDelQueue(target, interval time.Duration) coDelQueue {
 	return coDelQueue{
 		target:   target,
 		interval: interval,
-		q:        newRingBuffer[packetWithTimestamp](128),
+		q:        newRingBuffer[packetWithTimestamp](4),
 	}
 }
 
