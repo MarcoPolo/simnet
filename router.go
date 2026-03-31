@@ -1,7 +1,6 @@
 package simnet
 
 import (
-	"container/heap"
 	"fmt"
 	"log/slog"
 	"net"
@@ -166,7 +165,6 @@ func wgGo(wg *sync.WaitGroup, f func()) {
 
 func (r *VariableLatencyRouter) Start(wg *sync.WaitGroup) {
 	r.packets = make(chan Packet, 128)
-	heap.Init(&r.h)
 
 	wgGo(wg, func() {
 		var nextDelivery time.Time
@@ -181,7 +179,7 @@ func (r *VariableLatencyRouter) Start(wg *sync.WaitGroup) {
 				r.packetCount++
 				latency := r.LatencyFunc(&p)
 				deliveryTime := time.Now().Add(latency)
-				heap.Push(&r.h, packetWithDeliveryTimeAndOrder{
+				r.h.push(packetWithDeliveryTimeAndOrder{
 					Packet:       &p,
 					order:        r.packetCount,
 					deliveryTime: deliveryTime,
@@ -193,7 +191,7 @@ func (r *VariableLatencyRouter) Start(wg *sync.WaitGroup) {
 			case <-deliveryTimer.C:
 				now := time.Now()
 				for len(r.h) > 0 && !r.h[0].deliveryTime.After(now) {
-					p := heap.Pop(&r.h).(packetWithDeliveryTimeAndOrder).Packet
+					p := r.h.pop().Packet
 					r.PerfectRouter.RecvPacket(*p)
 				}
 				if len(r.h) > 0 {
