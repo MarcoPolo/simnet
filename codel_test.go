@@ -19,7 +19,7 @@ func TestCodelQueueDropsPersistentBadQueue(t *testing.T) {
 
 		// Build a queue that stays full for more than one interval.
 		for i := range 4 {
-			q.Enqueue(Packet{buf: []byte{byte(i)}})
+			q.Enqueue(&Packet{buf: []byte{byte(i)}})
 		}
 
 		// Allow in-flight packets to accumulate sojourn time.
@@ -62,7 +62,7 @@ func TestCodelQueueNoDropOnTransientQueue(t *testing.T) {
 		q.MTU = 1
 
 		for i := range 2 {
-			q.Enqueue(Packet{buf: []byte{byte(i)}})
+			q.Enqueue(&Packet{buf: []byte{byte(i)}})
 		}
 
 		// The queue goes above target but drains in less than one interval.
@@ -95,10 +95,10 @@ func BenchmarkCodelQueueEnqueueDequeue(b *testing.B) {
 	const initSize = 30000
 	const queueSize = 50000
 
-	packets := make([]Packet, queueSize)
+	packets := make([]*Packet, queueSize)
 	data := []byte("test")
 	for i := range queueSize {
-		packets[i] = Packet{buf: data}
+		packets[i] = &Packet{buf: data}
 	}
 
 	q := newCoDelQueue(5*time.Millisecond, 100*time.Millisecond)

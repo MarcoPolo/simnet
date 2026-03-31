@@ -206,10 +206,10 @@ type testFlow struct {
 	from net.UDPAddr
 }
 
-func (f testFlow) packet(seq, size int) Packet {
+func (f testFlow) packet(seq, size int) *Packet {
 	to := f.to
 	from := f.from
-	return Packet{
+	return &Packet{
 		To:   &to,
 		From: &from,
 		buf:  flowPayload(f.id, seq, size),
@@ -219,11 +219,11 @@ func (f testFlow) packet(seq, size int) Packet {
 func (f testFlow) bucket(q *fqCoDel) int {
 	to := f.to
 	from := f.from
-	probe := Packet{To: &to, From: &from}
+	probe := &Packet{To: &to, From: &from}
 	return int(probe.Hash(&q.hash) % uint64(len(q.flows)))
 }
 
-func decodeFlowAndSeq(p Packet) (flowID, seq int) {
+func decodeFlowAndSeq(p *Packet) (flowID, seq int) {
 	if len(p.buf) < 2 {
 		return -1, -1
 	}

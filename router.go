@@ -17,10 +17,10 @@ const (
 	DropReasonFirewalled         DropReason = "Packet firewalled"
 )
 
-type OnDrop func(packet Packet, reason DropReason)
+type OnDrop func(packet *Packet, reason DropReason)
 
 func LogOnDrop(logger *slog.Logger) OnDrop {
-	return func(packet Packet, reason DropReason) {
+	return func(packet *Packet, reason DropReason) {
 		logger.Error("Dropping packet", "from", packet.From, "to", packet.To, "reason", reason)
 	}
 }
@@ -118,7 +118,7 @@ type PerfectRouter struct {
 	nodes  addrMap[PacketReceiver]
 }
 
-func (r *PerfectRouter) RecvPacket(p Packet) {
+func (r *PerfectRouter) RecvPacket(p *Packet) {
 	conn, ok := r.nodes.Get(p.To)
 	if !ok {
 		if r.OnDrop != nil {
@@ -145,12 +145,12 @@ type VariableLatencyRouter struct {
 	LatencyFunc func(packet *Packet) time.Duration
 	CloseSignal chan struct{}
 
-	packets     chan Packet
+	packets     chan *Packet
 	packetCount int
 	h           packetHeap
 }
 
-func (r *VariableLatencyRouter) RecvPacket(p Packet) {
+func (r *VariableLatencyRouter) RecvPacket(p *Packet) {
 	r.packets <- p
 }
 
@@ -164,7 +164,7 @@ func wgGo(wg *sync.WaitGroup, f func()) {
 }
 
 func (r *VariableLatencyRouter) Start(wg *sync.WaitGroup) {
-	r.packets = make(chan Packet, 128)
+	r.packets = make(chan *Packet, 128)
 
 	wgGo(wg, func() {
 		var nextDelivery time.Time
@@ -177,10 +177,10 @@ func (r *VariableLatencyRouter) Start(wg *sync.WaitGroup) {
 				return
 			case p := <-r.packets:
 				r.packetCount++
-				latency := r.LatencyFunc(&p)
+				latency := r.LatencyFunc(p)
 				deliveryTime := time.Now().Add(latency)
 				r.h.push(packetWithDeliveryTimeAndOrder{
-					Packet:       &p,
+					Packet:       p,
 					order:        r.packetCount,
 					deliveryTime: deliveryTime,
 				})
@@ -192,7 +192,7 @@ func (r *VariableLatencyRouter) Start(wg *sync.WaitGroup) {
 				now := time.Now()
 				for len(r.h) > 0 && !r.h[0].deliveryTime.After(now) {
 					p := r.h.pop().Packet
-					r.PerfectRouter.RecvPacket(*p)
+					r.PerfectRouter.RecvPacket(p)
 				}
 				if len(r.h) > 0 {
 					nextDelivery = r.h[0].deliveryTime
@@ -212,7 +212,7 @@ type simpleNodeFirewall struct {
 	node              PacketReceiver
 }
 
-func (f *simpleNodeFirewall) MarkPacketSentOut(p Packet) {
+func (f *simpleNodeFirewall) MarkPacketSentOut(p *Packet) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.packetsOutTo == nil {
@@ -221,7 +221,7 @@ func (f *simpleNodeFirewall) MarkPacketSentOut(p Packet) {
 	f.packetsOutTo[p.To.String()] = struct{}{}
 }
 
-func (f *simpleNodeFirewall) IsPacketInAllowed(p Packet) bool {
+func (f *simpleNodeFirewall) IsPacketInAllowed(p *Packet) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.publiclyReachable {
@@ -262,7 +262,7 @@ func (r *SimpleFirewallRouter) SetAddrPubliclyReachable(addr net.Addr) {
 	r.publiclyReachableAddrs[addr.String()] = true
 }
 
-func (r *SimpleFirewallRouter) RecvPacket(p Packet) {
+func (r *SimpleFirewallRouter) RecvPacket(p *Packet) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	toNode, exists := r.nodes[p.To.String()]

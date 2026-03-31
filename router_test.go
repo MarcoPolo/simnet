@@ -17,7 +17,7 @@ func TestVariableLatencyRouterDelaysPackets(t *testing.T) {
 		}, receiver)
 
 		sendTime := time.Now()
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{0x1}})
+		router.RecvPacket(&Packet{From: from, To: to, buf: []byte{0x1}})
 
 		delivery := receiver.waitFor(t)
 		delay := delivery.arrival.Sub(sendTime)
@@ -44,9 +44,9 @@ func TestVariableLatencyRouterAllowsReordering(t *testing.T) {
 			return 5 * time.Millisecond
 		}, receiver)
 
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{1}})
+		router.RecvPacket(&Packet{From: from, To: to, buf: []byte{1}})
 		time.Sleep(10 * time.Millisecond)
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{2}})
+		router.RecvPacket(&Packet{From: from, To: to, buf: []byte{2}})
 
 		first := receiver.waitFor(t)
 		second := receiver.waitFor(t)
@@ -67,8 +67,8 @@ func TestVariableLatencyRouterKeepsOrderWithEqualLatency(t *testing.T) {
 			return latency
 		}, receiver)
 
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{1}})
-		router.RecvPacket(Packet{From: from, To: to, buf: []byte{2}})
+		router.RecvPacket(&Packet{From: from, To: to, buf: []byte{1}})
+		router.RecvPacket(&Packet{From: from, To: to, buf: []byte{2}})
 
 		first := receiver.waitFor(t)
 		second := receiver.waitFor(t)
@@ -85,7 +85,7 @@ func TestVariableLatencyRouterKeepsOrderWithEqualLatency(t *testing.T) {
 }
 
 type deliveredPacket struct {
-	packet  Packet
+	packet  *Packet
 	arrival time.Time
 }
 
@@ -99,7 +99,7 @@ func newRouterRecordingReceiver(buffer int) *routerRecordingReceiver {
 	}
 }
 
-func (r *routerRecordingReceiver) RecvPacket(p Packet) {
+func (r *routerRecordingReceiver) RecvPacket(p *Packet) {
 	r.deliveries <- deliveredPacket{
 		packet:  p,
 		arrival: time.Now(),

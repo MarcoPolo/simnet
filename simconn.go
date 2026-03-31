@@ -13,7 +13,7 @@ import (
 var ErrDeadlineExceeded = errors.New("deadline exceeded")
 
 type PacketReceiver interface {
-	RecvPacket(p Packet)
+	RecvPacket(p *Packet)
 }
 
 // Router handles routing of packets between simulated connections.
@@ -73,7 +73,7 @@ type SimConn struct {
 
 	myAddr        *net.UDPAddr
 	myLocalAddr   net.Addr
-	packetsToRead chan Packet
+	packetsToRead chan *Packet
 
 	// Controls whether to block when receiving packets if our buffer is full.
 	// If false, drops packets.
@@ -99,7 +99,7 @@ func newSimConn(addr *net.UDPAddr, block bool) *SimConn {
 	c := &SimConn{
 		recvBackPressure: block,
 		myAddr:           addr,
-		packetsToRead:    make(chan Packet, 32),
+		packetsToRead:    make(chan *Packet, 32),
 		closedChan:       make(chan struct{}),
 		deadlineUpdated:  make(chan struct{}, 1),
 	}
@@ -142,7 +142,7 @@ func (c *SimConn) SetWriteBuffer(n int) error {
 	return nil
 }
 
-func (c *SimConn) RecvPacket(p Packet) {
+func (c *SimConn) RecvPacket(p *Packet) {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
@@ -196,7 +196,7 @@ func (c *SimConn) ReadFrom(p []byte) (n int, addr net.Addr, err error) {
 		return 0, nil, ErrDeadlineExceeded
 	}
 
-	var pkt Packet
+	var pkt *Packet
 	var deadlineTimer <-chan time.Time
 	if !deadline.IsZero() {
 		deadlineTimer = time.After(time.Until(deadline))
@@ -236,7 +236,7 @@ func (c *SimConn) WriteTo(p []byte, addr net.Addr) (n int, err error) {
 	c.packetsSent.Add(1)
 	c.bytesSent.Add(int64(len(p)))
 
-	pkt := Packet{
+	pkt := &Packet{
 		From: c.myAddr,
 		To:   addr,
 		buf:  slices.Clone(p),

@@ -17,10 +17,10 @@ import (
 )
 
 type testRouter struct {
-	onRecv func(p Packet)
+	onRecv func(p *Packet)
 }
 
-func (r *testRouter) RecvPacket(p Packet) {
+func (r *testRouter) RecvPacket(p *Packet) {
 	r.onRecv(p)
 }
 
@@ -33,7 +33,7 @@ func TestLinkDriver(t *testing.T) {
 		const mtu = 1500
 		var recvdPackets atomic.Uint32
 		tr := testRouter{
-			onRecv: func(p Packet) {
+			onRecv: func(p *Packet) {
 				recvdPackets.Add(1)
 			},
 		}
@@ -56,7 +56,7 @@ func TestLinkDriver(t *testing.T) {
 		defer wg.Wait()
 		defer close(closeSignal)
 
-		ld.RecvPacket(Packet{
+		ld.RecvPacket(&Packet{
 			buf:  []byte("Hello World"),
 			To:   net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.4:1234")),
 			From: net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.5:1234")),
@@ -86,7 +86,7 @@ func TestBandwidthLimiter_synctest(t *testing.T) {
 				recvStartTimeChan := make(chan time.Time, 1)
 				recvStarted := false
 				bytesRead := 0
-				packetHandler := func(p Packet) {
+				packetHandler := func(p *Packet) {
 					if !recvStarted {
 						recvStarted = true
 						recvStartTimeChan <- time.Now()
@@ -118,7 +118,7 @@ func TestBandwidthLimiter_synctest(t *testing.T) {
 						// This sleep shouldn't limit the speed. 1400 Bytes/100us = 14KB/ms = 14MB/s = 14*8 Mbps
 						// but it acts as a simple pacer to avoid just dropping the packets when the link is saturated.
 						time.Sleep(100 * time.Microsecond)
-						p := Packet{
+						p := &Packet{
 							buf:  chunk,
 							To:   net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.4:1234")),
 							From: net.UDPAddrFromAddrPort(netip.MustParseAddrPort("1.2.3.5:1234")),

@@ -81,7 +81,7 @@ func (l *Simlink) Start(wg *sync.WaitGroup) {
 }
 
 type linkDriver struct {
-	newPacket     chan Packet
+	newPacket     chan *Packet
 	q             fqCoDel
 	rateLink      *RateLink
 	closeSignal   chan struct{}
@@ -96,14 +96,14 @@ func newLinkDriver(
 	receiver PacketReceiver,
 	closeSignal chan struct{}) *linkDriver {
 	return &linkDriver{
-		newPacket:   make(chan Packet, 32),
+		newPacket:   make(chan *Packet, 32),
 		q:           newFqCoDel(target, interval, quantum, flowCount),
 		closeSignal: closeSignal,
 		rateLink:    NewRateLink(bandwidth, mtu, receiver),
 	}
 }
 
-func (d *linkDriver) RecvPacket(p Packet) {
+func (d *linkDriver) RecvPacket(p *Packet) {
 	d.newPacket <- p
 }
 
@@ -112,7 +112,7 @@ func (d *linkDriver) RecvPacket(p Packet) {
 func (d *linkDriver) processQueue() time.Duration {
 	for {
 		if d.pendingPacket != nil {
-			d.rateLink.RecvPacket(*d.pendingPacket)
+			d.rateLink.RecvPacket(d.pendingPacket)
 			d.pendingPacket = nil
 		}
 
@@ -120,7 +120,7 @@ func (d *linkDriver) processQueue() time.Duration {
 		if !ok {
 			return 0 // queue empty
 		}
-		d.pendingPacket = &p
+		d.pendingPacket = p
 		now := time.Now()
 		if d.rateLink.AllowN(now, len(p.buf)) {
 			continue // can send immediately
