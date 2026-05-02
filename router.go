@@ -148,7 +148,10 @@ type VariableLatencyRouter struct {
 }
 
 func (r *VariableLatencyRouter) RecvPacket(p *Packet) {
-	r.packets <- p
+	select {
+	case r.packets <- p:
+	case <-r.CloseSignal:
+	}
 }
 
 // wgGo is the same as Go 1.25's wg.Go. Remove this when Go 1.26 is out

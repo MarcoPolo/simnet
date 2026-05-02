@@ -104,7 +104,10 @@ func newLinkDriver(
 }
 
 func (d *linkDriver) RecvPacket(p *Packet) {
-	d.newPacket <- p
+	select {
+	case d.newPacket <- p:
+	case <-d.closeSignal:
+	}
 }
 
 // processQueue sends the pending packet and dequeues more.

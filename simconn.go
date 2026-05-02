@@ -81,6 +81,7 @@ type SimConn struct {
 
 	readDeadline  time.Time
 	writeDeadline time.Time
+	cancelSignal  <-chan struct{}
 }
 
 // NewSimConn creates a new simulated connection that drops packets if the
@@ -108,6 +109,12 @@ func newSimConn(addr *net.UDPAddr, block bool) *SimConn {
 
 func (c *SimConn) SetUpPacketReceiver(r PacketReceiver) {
 	c.upPacketReceiver = r
+}
+
+func (c *SimConn) setCancelSignal(cancelSignal <-chan struct{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.cancelSignal = cancelSignal
 }
 
 type ConnStats struct {
@@ -148,7 +155,9 @@ func (c *SimConn) RecvPacket(p *Packet) {
 		c.mu.Unlock()
 		return
 	}
+	cancelSignal := c.cancelSignal
 	c.mu.Unlock()
+
 	c.packetsRcvd.Add(1)
 	c.bytesRcvd.Add(int64(len(p.buf)))
 
@@ -158,10 +167,14 @@ func (c *SimConn) RecvPacket(p *Packet) {
 		case <-c.closedChan:
 			// if the connection is closed, drop the packet
 			return
+		case <-cancelSignal:
+			return
 		}
 	} else {
 		select {
 		case c.packetsToRead <- p:
+		case <-c.closedChan:
+		case <-cancelSignal:
 		default:
 			// drop the packet if the channel is full
 		}
@@ -190,6 +203,7 @@ func (c *SimConn) ReadFrom(p []byte) (n int, addr net.Addr, err error) {
 		return 0, nil, net.ErrClosed
 	}
 	deadline := c.readDeadline
+	cancelSignal := c.cancelSignal
 	c.mu.Unlock()
 
 	if !deadline.IsZero() && !time.Now().Before(deadline) {
@@ -205,6 +219,8 @@ func (c *SimConn) ReadFrom(p []byte) (n int, addr net.Addr, err error) {
 	select {
 	case pkt = <-c.packetsToRead:
 	case <-c.closedChan:
+		return 0, nil, net.ErrClosed
+	case <-cancelSignal:
 		return 0, nil, net.ErrClosed
 	case <-c.deadlineUpdated:
 		return c.ReadFrom(p)

@@ -102,6 +102,146 @@ func TestSimConnClose(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestSimConnRecvPacketReturnsOnCancelSignal(t *testing.T) {
+	conn := NewBlockingSimConn(&net.UDPAddr{IP: IntToPublicIPv4(1), Port: 1234})
+	cancelSignal := make(chan struct{})
+	conn.setCancelSignal(cancelSignal)
+
+	for i := 0; i < cap(conn.packetsToRead); i++ {
+		conn.packetsToRead <- &Packet{buf: []byte("queued")}
+	}
+
+	done := make(chan struct{})
+	go func() {
+		conn.RecvPacket(&Packet{buf: []byte("blocked")})
+		close(done)
+	}()
+
+	close(cancelSignal)
+	requireCloses(t, done, "RecvPacket did not return after cancel")
+}
+
+func TestSimConnReadFromReturnsOnCancelSignal(t *testing.T) {
+	conn := NewBlockingSimConn(&net.UDPAddr{IP: IntToPublicIPv4(1), Port: 1234})
+	cancelSignal := make(chan struct{})
+	conn.setCancelSignal(cancelSignal)
+
+	done := make(chan error, 1)
+	go func() {
+		buf := make([]byte, 1)
+		_, _, err := conn.ReadFrom(buf)
+		done <- err
+	}()
+
+	close(cancelSignal)
+
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, net.ErrClosed)
+	case <-time.After(time.Second):
+		t.Fatal("ReadFrom did not return after cancel")
+	}
+}
+
+func TestSimnetEndpointRespectsCloseSignal(t *testing.T) {
+	n := &Simnet{LatencyFunc: StaticLatency(0)}
+	conn := n.NewEndpoint(
+		&net.UDPAddr{IP: IntToPublicIPv4(1), Port: 1234},
+		NodeBiDiLinkSettings{
+			Downlink: LinkSettings{BitsPerSecond: Mibps},
+			Uplink:   LinkSettings{BitsPerSecond: Mibps},
+		},
+	)
+	n.Start()
+
+	readDone := make(chan error, 1)
+	go func() {
+		buf := make([]byte, 1)
+		_, _, err := conn.ReadFrom(buf)
+		readDone <- err
+	}()
+
+	n.Close()
+
+	select {
+	case err := <-readDone:
+		require.ErrorIs(t, err, net.ErrClosed)
+	case <-time.After(time.Second):
+		t.Fatal("endpoint ReadFrom did not return after Simnet.Close")
+	}
+
+	writeDone := make(chan struct{})
+	go func() {
+		_, _ = conn.WriteTo([]byte("test"), &net.UDPAddr{IP: IntToPublicIPv4(2), Port: 1234})
+		close(writeDone)
+	}()
+	requireCloses(t, writeDone, "endpoint WriteTo did not return after Simnet.Close")
+}
+
+func TestSimnetCloseIsIdempotent(t *testing.T) {
+	n := &Simnet{}
+	n.Close()
+	n.Close()
+}
+
+func TestVariableLatencyRouterRecvPacketReturnsAfterCloseSignal(t *testing.T) {
+	router := &VariableLatencyRouter{
+		LatencyFunc: StaticLatency(time.Hour),
+		CloseSignal: make(chan struct{}),
+	}
+	var wg sync.WaitGroup
+	router.Start(&wg)
+	close(router.CloseSignal)
+	wg.Wait()
+
+	done := make(chan struct{})
+	go func() {
+		for i := 0; i < cap(router.packets)+1; i++ {
+			router.RecvPacket(&Packet{buf: []byte("dropped")})
+		}
+		close(done)
+	}()
+
+	requireCloses(t, done, "VariableLatencyRouter.RecvPacket blocked after close")
+}
+
+func TestLinkDriverRecvPacketReturnsAfterCloseSignal(t *testing.T) {
+	closeSignal := make(chan struct{})
+	driver := newLinkDriver(
+		5*time.Millisecond,
+		100*time.Millisecond,
+		1500,
+		DefaultFlowBucketCount,
+		1500,
+		Mibps,
+		&PerfectRouter{},
+		closeSignal,
+	)
+	var wg sync.WaitGroup
+	driver.Start(&wg)
+	close(closeSignal)
+	wg.Wait()
+
+	done := make(chan struct{})
+	go func() {
+		for i := 0; i < cap(driver.newPacket)+1; i++ {
+			driver.RecvPacket(&Packet{buf: []byte("dropped")})
+		}
+		close(done)
+	}()
+
+	requireCloses(t, done, "linkDriver.RecvPacket blocked after close")
+}
+
+func requireCloses(t *testing.T, done <-chan struct{}, msg string) {
+	t.Helper()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal(msg)
+	}
+}
+
 func TestSimConnLocalAddr(t *testing.T) {
 	router := &PerfectRouter{}
 
