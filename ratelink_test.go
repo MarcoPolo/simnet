@@ -26,7 +26,7 @@ func TestRateLinkObservedBandwidth(t *testing.T) {
 		)
 
 		receiver := &countingReceiver{}
-		link := NewRateLink(bandwidth, burstSize, receiver)
+		link := NewRateLink(bandwidth, burstSize, 0, receiver)
 
 		chunk := make([]byte, mtu)
 

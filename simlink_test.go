@@ -46,6 +46,7 @@ func TestLinkDriver(t *testing.T) {
 			128,
 			mtu,
 			50*Mibps,
+			0,
 			&tr,
 			closeSignal,
 		)
