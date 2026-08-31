@@ -17,6 +17,13 @@ type LinkSettings struct {
 	// MTU (Maximum Transmission Unit) specifies the maximum packet size in bytes
 	MTU int
 
+	// BurstWindow is how much line time the link's token bucket may accumulate while the
+	// driver sleeps. Zero keeps the burst at one MTU, which is exact under a virtual clock
+	// (testing/synctest) and the faithful model there. On the real clock every timer wake-up
+	// overshoots, so one-MTU pacing loses capacity to the overshoot -- a few milliseconds
+	// recovers the line rate. See newRateLimiter.
+	BurstWindow time.Duration
+
 	// FlowBucketCount sets the number of flow buckets for FQ-CoDel. If zero
 	// defaults to DefaultFlowBucketCount
 	FlowBucketCount int
@@ -61,6 +68,7 @@ func NewSimlink(
 			linkSettings.Uplink.MTU,
 			linkSettings.Uplink.FlowBucketCount,
 			linkSettings.Uplink.MTU, linkSettings.Uplink.BitsPerSecond,
+			linkSettings.Uplink.BurstWindow,
 			upPacketReceiver,
 			closeSignal,
 		),
@@ -69,6 +77,7 @@ func NewSimlink(
 			linkSettings.Downlink.MTU,
 			linkSettings.Downlink.FlowBucketCount,
 			linkSettings.Downlink.MTU, linkSettings.Downlink.BitsPerSecond,
+			linkSettings.Downlink.BurstWindow,
 			downPacketReceiver,
 			closeSignal,
 		),
@@ -93,13 +102,14 @@ func newLinkDriver(
 	quantum int,
 	flowCount int,
 	mtu int, bandwidth int,
+	burstWindow time.Duration,
 	receiver PacketReceiver,
 	closeSignal chan struct{}) *linkDriver {
 	return &linkDriver{
 		newPacket:   make(chan *Packet, 32),
 		q:           newFqCoDel(target, interval, quantum, flowCount),
 		closeSignal: closeSignal,
-		rateLink:    NewRateLink(bandwidth, mtu, receiver),
+		rateLink:    NewRateLink(bandwidth, mtu, burstWindow, receiver),
 	}
 }
 

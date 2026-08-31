@@ -214,6 +214,7 @@ func TestLinkDriverRecvPacketReturnsAfterCloseSignal(t *testing.T) {
 		DefaultFlowBucketCount,
 		1500,
 		Mibps,
+		0,
 		&PerfectRouter{},
 		closeSignal,
 	)
